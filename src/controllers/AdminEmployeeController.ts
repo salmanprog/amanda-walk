@@ -150,6 +150,11 @@ export default class AdminEmployeeController extends RestController<
     if (parseInt(current_user.userGroupId, 10) == 3 && parseInt(current_user.id, 10) !== routeId) {
       return this.sendError("Validation failed", { authentication: "You can't update another employee's profile" }, 422);
     }
+
+    // Email is not editable on employee update
+    if (this.data && "email" in this.data) {
+      delete (this.data as { email?: unknown }).email;
+    }
     
     const image = this.data?.image;
     if (image && !/\.(jpg|jpeg|png)$/i.test(image)) {
@@ -158,6 +163,13 @@ export default class AdminEmployeeController extends RestController<
 
     if (this.data?.status !== undefined) {
       this.data.status = String(this.data.status) === "1";
+    }
+
+    if (typeof this.data?.password === "string" && this.data.password.trim() !== "") {
+      const bcrypt = await import("bcryptjs");
+      this.data.password = await bcrypt.hash(this.data.password.trim(), 10);
+    } else if (this.data && "password" in this.data) {
+      delete (this.data as { password?: unknown }).password;
     }
 
     if ((this.data as any)?.serviceCategories) {

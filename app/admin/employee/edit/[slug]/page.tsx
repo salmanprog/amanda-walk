@@ -213,10 +213,14 @@ export default function EditEmployee() {
     if (!selectedCategories.length)
       return setErrorMsg("Select at least one service.");
 
+    if (password && password.trim().length > 0 && password.trim().length < 6) {
+      return setErrorMsg("Password must be at least 6 characters.");
+    }
+
     const formData = new FormData();
     formData.append("name", name);
-    formData.append("email", email);
-    if (password) formData.append("password", password);
+    // Email is read-only — do not send for update
+    if (password.trim()) formData.append("password", password.trim());
     formData.append("status", status);
     if (image) formData.append("image", image);
     formData.append("serviceCategories", JSON.stringify(selectedCategories));
@@ -252,10 +256,22 @@ export default function EditEmployee() {
         />
 
         <input
-          className="border p-2 w-full"
+          type="email"
+          className="border p-2 w-full bg-gray-100 cursor-not-allowed text-gray-600"
           placeholder="Email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          readOnly
+          disabled
+          title="Email cannot be changed"
+        />
+
+        <input
+          type="password"
+          className="border p-2 w-full"
+          placeholder="New password (leave blank to keep current)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
         />
 
         {!servicesReady ? (

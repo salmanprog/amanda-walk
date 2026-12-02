@@ -102,6 +102,103 @@ type BookingItem = {
   }>;
 };
 
+type BookingScheduleLite = NonNullable<BookingItem["schedules"]>[number];
+
+/** Unique date+time slots (rows may repeat per pet). */
+function uniqueScheduleSlots(
+  booking: Pick<
+    BookingItem,
+    | "schedules"
+    | "scheduleDate"
+    | "scheduleTime"
+    | "scheduleSlot"
+    | "isStarted"
+    | "isCompleted"
+  >
+): Array<{
+  scheduleDate?: string | Date | null;
+  scheduleTime?: string | null;
+  scheduleSlot?: string | null;
+  isStarted?: boolean;
+  isCompleted?: boolean;
+}> {
+  const rows: BookingScheduleLite[] =
+    Array.isArray(booking.schedules) && booking.schedules.length > 0
+      ? booking.schedules
+      : booking.scheduleDate != null || booking.scheduleTime != null
+        ? [
+            {
+              scheduleDate: booking.scheduleDate ?? null,
+              scheduleTime: booking.scheduleTime ?? null,
+              scheduleSlot: booking.scheduleSlot ?? null,
+              isStarted: booking.isStarted ?? false,
+              isCompleted: booking.isCompleted ?? false,
+            },
+          ]
+        : [];
+
+  const byKey = new Map<
+    string,
+    {
+      scheduleDate?: string | Date | null;
+      scheduleTime?: string | null;
+      scheduleSlot?: string | null;
+      isStarted?: boolean;
+      isCompleted?: boolean;
+    }
+  >();
+
+  for (const row of rows) {
+    const dateKey =
+      row.scheduleDate != null ? String(row.scheduleDate).slice(0, 10) : "";
+    const timeKey = displayScheduleSlotOrTime(
+      row.scheduleSlot,
+      row.scheduleTime
+    );
+    const key = `${dateKey}|${timeKey}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, {
+        scheduleDate: row.scheduleDate,
+        scheduleTime: row.scheduleTime,
+        scheduleSlot: row.scheduleSlot,
+        isStarted: !!row.isStarted,
+        isCompleted: !!row.isCompleted,
+      });
+      continue;
+    }
+    byKey.set(key, {
+      ...existing,
+      isStarted: !!(existing.isStarted || row.isStarted),
+      isCompleted: !!(existing.isCompleted || row.isCompleted),
+      scheduleSlot: existing.scheduleSlot ?? row.scheduleSlot,
+    });
+  }
+  return Array.from(byKey.values());
+}
+
+function slotProgressLabel(slot: {
+  isStarted?: boolean;
+  isCompleted?: boolean;
+}): { text: string; className: string } {
+  if (slot.isStarted && slot.isCompleted) {
+    return {
+      text: "Completed",
+      className: "text-green-600 dark:text-green-400 font-medium",
+    };
+  }
+  if (slot.isStarted) {
+    return {
+      text: "In progress",
+      className: "text-amber-600 dark:text-amber-400 font-medium",
+    };
+  }
+  return {
+    text: "Pending",
+    className: "text-gray-500 dark:text-gray-400",
+  };
+}
+
 interface AccountUserLite {
   id: number;
   email?: string | null;
@@ -206,6 +303,12 @@ export default function BookingListPage() {
     };
   }, [viewBookingDetails]);
 
+  const viewBookingScheduleSlots = useMemo(
+    () =>
+      viewBookingDetails ? uniqueScheduleSlots(viewBookingDetails) : [],
+    [viewBookingDetails]
+  );
+
   useEffect(() => {
     void fetchBookings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -304,10 +407,29 @@ export default function BookingListPage() {
                     {booking.serviceName ?? "—"}
                   </TableCell>
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                    {formatBookingScheduleDate(booking.scheduleDate ?? undefined)}
+                    {(() => {
+                      const slots = uniqueScheduleSlots(booking);
+                      if (slots.length === 0) return "—";
+                      const first = formatBookingScheduleDate(
+                        slots[0].scheduleDate ?? undefined
+                      );
+                      return slots.length > 1
+                        ? `${first} (+${slots.length - 1} more)`
+                        : first;
+                    })()}
                   </TableCell>
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                    {booking.scheduleTime}
+                    {(() => {
+                      const slots = uniqueScheduleSlots(booking);
+                      if (slots.length === 0) return "—";
+                      if (slots.length === 1) {
+                        return displayScheduleSlotOrTime(
+                          slots[0].scheduleSlot,
+                          slots[0].scheduleTime
+                        );
+                      }
+                      return `${slots.length} slots`;
+                    })()}
                   </TableCell>
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
                     ${Number(booking.totalPrice).toFixed(2)}
@@ -435,16 +557,48 @@ export default function BookingListPage() {
                       : "—"}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Schedule date</dt>
+                <div className="sm:col-span-2">
+                  <dt className="text-gray-500 dark:text-gray-400 mb-2">
+                    Scheduled slots ({viewBookingScheduleSlots.length})
+                    {viewBookingScheduleSlots.length > 0
+                      ? ` · ${
+                          viewBookingScheduleSlots.filter((s) => s.isCompleted)
+                            .length
+                        } completed`
+                      : ""}
+                  </dt>
                   <dd className="font-medium text-gray-900 dark:text-white">
-                    {formatBookingScheduleDate(viewBookingDetails.scheduleDate ?? undefined)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Schedule time</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">
-                    {viewBookingDetails.scheduleTime}
+                    {viewBookingScheduleSlots.length > 0 ? (
+                      <ul className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
+                        {viewBookingScheduleSlots.map((slot, idx) => {
+                          const progress = slotProgressLabel(slot);
+                          return (
+                            <li
+                              key={`${idx}-${String(slot.scheduleDate)}-${displayScheduleSlotOrTime(slot.scheduleSlot, slot.scheduleTime)}`}
+                              className="flex flex-col gap-1 px-3 py-2.5 text-sm bg-white dark:bg-gray-800 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <span>
+                                {idx + 1}.{" "}
+                                {formatBookingScheduleDate(
+                                  slot.scheduleDate ?? undefined
+                                )}
+                              </span>
+                              <span className="text-gray-600 dark:text-gray-300">
+                                {displayScheduleSlotOrTime(
+                                  slot.scheduleSlot,
+                                  slot.scheduleTime
+                                )}
+                              </span>
+                              <span className={progress.className}>
+                                {progress.text}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      "—"
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -487,26 +641,6 @@ export default function BookingListPage() {
                   <dt className="text-gray-500 dark:text-gray-400">Gender</dt>
                   <dd className="font-medium text-gray-900 dark:text-white">
                     {bookingPetDisplay.petGender || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Walk started</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">
-                    {viewBookingDetails.isStarted != null
-                      ? viewBookingDetails.isStarted
-                        ? "Yes"
-                        : "No"
-                      : "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Walk completed</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">
-                    {viewBookingDetails.isCompleted != null
-                      ? viewBookingDetails.isCompleted
-                        ? "Yes"
-                        : "No"
-                      : "—"}
                   </dd>
                 </div>
                 <div>

@@ -38,6 +38,12 @@ export const storeEmployee = yup.object({
 export const updateEmployee = yup.object({
   name: yup.string().min(2).max(20).optional(),
   mobileNumber: yup.string().optional().nullable(),
+  password: yup
+    .string()
+    .transform((v) => (v === "" || v == null ? undefined : v))
+    .min(6, "Password must be at least 6 characters")
+    .max(100)
+    .optional(),
 });
 
 export const changePassword = yup.object({

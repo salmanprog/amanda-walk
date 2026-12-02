@@ -449,6 +449,37 @@ export default function EditBookingStatus() {
     return [];
   }, [bookingData]);
 
+  /** Unique date+time slots for display (rows may repeat per pet). */
+  const uniqueScheduleSlots = useMemo(() => {
+    const byKey = new Map<string, ScheduleRow>();
+    for (const row of scheduleRows) {
+      const dateKey =
+        row.scheduleDate != null
+          ? String(row.scheduleDate).slice(0, 10)
+          : "";
+      const timeKey =
+        row.scheduleSlot != null && String(row.scheduleSlot).trim() !== ""
+          ? String(row.scheduleSlot).trim()
+          : row.scheduleTime != null
+            ? String(row.scheduleTime).trim()
+            : "";
+      const key = `${dateKey}|${timeKey}`;
+      const existing = byKey.get(key);
+      if (!existing) {
+        byKey.set(key, { ...row });
+        continue;
+      }
+      // Keep progress flags if any duplicate row was started/completed
+      byKey.set(key, {
+        ...existing,
+        isStarted: !!(existing.isStarted || row.isStarted),
+        isCompleted: !!(existing.isCompleted || row.isCompleted),
+        scheduleSlot: existing.scheduleSlot ?? row.scheduleSlot,
+      });
+    }
+    return Array.from(byKey.values());
+  }, [scheduleRows]);
+
   const bookingPets = useMemo(
     () => bookingPetsFromResponse(bookingData),
     [bookingData]
@@ -727,10 +758,10 @@ export default function EditBookingStatus() {
               Service &amp; schedule
             </h4>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Primary slot summary from the booking
+              All scheduled slots and walk progress for this booking
             </p>
           </div>
-          <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
+          <dl className="mb-5 grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
             <div className="sm:col-span-2">
               <dt className={detailLabelClass}>Category / Service</dt>
               <dd className={detailValueClass}>
@@ -738,21 +769,112 @@ export default function EditBookingStatus() {
                 {bookingData?.serviceName ?? "—"}
               </dd>
             </div>
-            <div>
-              <dt className={detailLabelClass}>Schedule date</dt>
-              <dd className={detailValueClass}>
-                {bookingData?.scheduleDate
-                  ? formatDateOnly(bookingData.scheduleDate)
-                  : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className={detailLabelClass}>Schedule time</dt>
-              <dd className={detailValueClass}>
-                {bookingData?.scheduleTime ? bookingData.scheduleTime : "—"}
-              </dd>
-            </div>
           </dl>
+          <div className="max-w-full overflow-x-auto">
+            <Table>
+              <TableHeader className="border-y border-gray-100 dark:border-gray-800">
+                <TableRow>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    #
+                  </TableCell>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    Schedule date
+                  </TableCell>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    Schedule time
+                  </TableCell>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    Started
+                  </TableCell>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    Completed
+                  </TableCell>
+                  <TableCell
+                    isHeader
+                    className="py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  >
+                    Status
+                  </TableCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {uniqueScheduleSlots.length > 0 ? (
+                  uniqueScheduleSlots.map((row, idx) => {
+                    const started = !!row.isStarted;
+                    const completed = !!row.isCompleted;
+                    return (
+                      <TableRow
+                        key={
+                          row.id ??
+                          `${idx}-${String(row.scheduleDate)}-${String(row.scheduleTime)}`
+                        }
+                      >
+                        <TableCell className="py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                          {idx + 1}
+                        </TableCell>
+                        <TableCell className="py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                          {row.scheduleDate
+                            ? formatDateOnly(row.scheduleDate)
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                          {row.scheduleSlot != null &&
+                          String(row.scheduleSlot).trim() !== ""
+                            ? String(row.scheduleSlot).trim()
+                            : (row.scheduleTime ?? "—")}
+                        </TableCell>
+                        <TableCell className="py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                          {started ? "Yes" : "No"}
+                        </TableCell>
+                        <TableCell className="py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                          {completed ? "Yes" : "No"}
+                        </TableCell>
+                        <TableCell className="py-3 text-theme-sm">
+                          {started && completed ? (
+                            <span className="font-medium text-green-600 dark:text-green-400">
+                              Completed
+                            </span>
+                          ) : started ? (
+                            <span className="font-medium text-amber-600 dark:text-amber-400">
+                              In progress
+                            </span>
+                          ) : (
+                            <span className="text-gray-500 dark:text-gray-400">
+                              Pending
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={6}
+                      className="py-6 text-center text-theme-sm text-gray-500"
+                    >
+                      No schedule slots found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </section>
 
         <section className={sectionCardClass} aria-labelledby="employee-details-heading">
