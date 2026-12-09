@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Controller from "./Controller";
+import { publicErrorMessage } from "@/lib/security/publicError";
 
 type PrismaCompatibleModel = {
   findMany: (...args: unknown[]) => Promise<unknown>;
@@ -146,7 +147,8 @@ export default abstract class RestController<
         const processed = await this.afterIndex(records);
         return this.__sendResponse(200, this.messages.list, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -185,7 +187,8 @@ export default abstract class RestController<
       const processed = await this.afterStore(record);
       return this.__sendResponse(200, this.messages.store, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -209,7 +212,8 @@ export default abstract class RestController<
       const processed = await this.afterShow(record);
       return this.__sendResponse(200, this.messages.show, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -233,7 +237,8 @@ export default abstract class RestController<
       const processed = await this.afterShow(record);
       return this.__sendResponse(200, this.messages.show, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -262,7 +267,8 @@ export default abstract class RestController<
       const processed = await this.afterUpdate(record);
       return this.__sendResponse(200, this.messages.update, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -296,7 +302,8 @@ export default abstract class RestController<
 
       return this.__sendResponse(200, this.messages.update, processed);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -307,7 +314,8 @@ export default abstract class RestController<
       await this.afterDestroy();
       return this.__sendResponse(200, this.messages.delete, {});
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -318,7 +326,8 @@ export default abstract class RestController<
       await this.afterDestroy();
       return this.__sendResponse(200, this.messages.delete, {});
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[RestController]", err);
+      return this.sendError(publicErrorMessage(err), {}, 500);
     }
   }
 
@@ -341,7 +350,8 @@ export default abstract class RestController<
 
       return NextResponse.json({ code: status, message, data: transformedData }, { status });
     } catch (error) {
-      return this.sendError((error as Error).message, {}, 500);
+      console.error("[RestController]", error);
+      return this.sendError(publicErrorMessage(error), {}, 500);
     }
   }
 

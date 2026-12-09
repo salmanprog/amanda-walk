@@ -42,11 +42,15 @@ export default class UsersController extends RestController<
     const currentUser = this.getCurrentUser();
   }
   protected async beforeShow(): Promise<void | NextResponse> {
-    // const user = this.requireUser();
-    // const id = this.getRouteParam() ?? "";
-    // if(parseInt(user.id) != parseInt(id)){
-    //     return this.sendError("Validation failed", { authentication: "You don't have an other profile" }, 422);
-    // }
+    const user = this.requireUser();
+    const id = this.getRouteParam() ?? "";
+    if (parseInt(String(user.id), 10) !== parseInt(String(id), 10)) {
+      return this.sendError(
+        "Validation failed",
+        { authentication: "You don't have access to another profile" },
+        422
+      );
+    }
   }
   protected async beforeStore(): Promise<void | NextResponse> {
     const email = this.data?.email;
@@ -127,7 +131,8 @@ export default class UsersController extends RestController<
       
       return this.__sendResponse(200, "Login successful", extendedUser);
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[UsersController.login]", err);
+      return this.sendError("Internal Server Error", {}, 500);
     }
   }
 
@@ -170,7 +175,8 @@ export default class UsersController extends RestController<
 
       return this.__sendResponse(200, "Password changed successfully", {});
     } catch (err) {
-      return this.sendError((err as Error).message, {}, 500);
+      console.error("[UsersController.changePassword]", err);
+      return this.sendError("Internal Server Error", {}, 500);
     }
   }
 }

@@ -116,11 +116,9 @@ export async function POST(request: Request) {
         totalAmount,
       },
     });
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Failed to create payment intent";
+  } catch {
     return NextResponse.json(
-      { code: 500, message, data: null },
+      { code: 500, message: "Failed to create payment intent", data: null },
       { status: 500 }
     );
   }

@@ -34,8 +34,7 @@ export async function PATCH(
       {
         code: 401,
         message: "Authorization failed",
-        data: { authorization: "Missing or invalid token" },
-      },
+        data: { authorization: "Missing or invalid token" } },
       { status: 401 }
     );
   }
@@ -69,7 +68,7 @@ export async function PATCH(
     return controller.update(invoiceId, data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

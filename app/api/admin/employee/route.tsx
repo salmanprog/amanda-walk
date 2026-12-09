@@ -4,6 +4,7 @@ import path from "path";
 import { promises as fs } from "fs";
 import { NextResponse } from "next/server";
 import AdminServiceController from "@/controllers/AdminServiceController";
+import { saveSafeUploadedImage } from "@/lib/security/safeUpload";
 export const runtime = "nodejs";
 type FormDataObject = Record<string, string | Blob>;
 interface DecodedToken {
@@ -27,12 +28,14 @@ export async function POST(request: Request) {
           (data as Record<string, any>)[key] = value;
         } else if (value instanceof Blob && key === "image") {
           const file = value as File;
-                    
-          const buffer = Buffer.from(await file.arrayBuffer());
-          const fileName = `${Date.now()}-${file.name || "upload"}`;
-          const filePath = path.join(uploadDir, fileName);
-          await fs.writeFile(filePath, buffer);
-          (data as Record<string, any>).imageUrl = `/uploads/${folderName}/${fileName}`;
+          const saved = await saveSafeUploadedImage(file, folderName);
+          if (!saved.ok) {
+            return NextResponse.json(
+              { code: saved.status, message: saved.message },
+              { status: saved.status }
+            );
+          }
+          (data as Record<string, any>).imageUrl = saved.relativeUrl;
         }
       }
     } else if (contentType.includes("application/json")) {
@@ -49,7 +52,7 @@ export async function POST(request: Request) {
   } catch (error: unknown) {
     console.error("Error uploading employee image:", error);
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

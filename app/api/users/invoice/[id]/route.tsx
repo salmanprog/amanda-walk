@@ -2,11 +2,10 @@ export const runtime = "nodejs";
 import UsersInvoiceController from "@/controllers/UsersInvoiceController";
 import type { ExtendedInvoice } from "@/resources/AdminInvoiceResource";
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import { verifyToken } from "@/utils/jwt";
 import { prisma } from "@/lib/prisma";
-import { isAllowedUploadFilename } from "@/lib/security/maliciousPathGuard";
+import { saveSafeUploadedImage } from "@/lib/security/safeUpload";
+import { publicErrorMessage } from "@/lib/security/publicError";
 
 interface DecodedToken {
   id: string;
@@ -91,19 +90,14 @@ export async function PATCH(
           (data as Record<string, string>)[key] = value;
         } else if (value instanceof Blob && key === "image" && value.size > 0) {
           const file = value as File;
-          const fileName = `${Date.now()}-${file.name || "upload.jpg"}`;
-          if (!isAllowedUploadFilename(fileName)) {
+          const saved = await saveSafeUploadedImage(file, "invoice");
+          if (!saved.ok) {
             return NextResponse.json(
-              { code: 400, message: "Invalid upload file type" },
-              { status: 400 }
+              { code: saved.status, message: saved.message },
+              { status: saved.status }
             );
           }
-          const uploadDir = path.join(process.cwd(), "public", "uploads", "invoice");
-          await fs.mkdir(uploadDir, { recursive: true });
-          const buffer = Buffer.from(await file.arrayBuffer());
-          const filePath = path.join(uploadDir, fileName);
-          await fs.writeFile(filePath, buffer);
-          (data as Record<string, string>).attachments = `/uploads/invoice/${fileName}`;
+          (data as Record<string, string>).attachments = saved.relativeUrl;
         }
       }
     } else {
@@ -118,7 +112,10 @@ export async function PATCH(
     return controller.update(invoiceId, data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      {
+        code: 500,
+        message: publicErrorMessage(error, "Internal Server Error"),
+      },
       { status: 500 }
     );
   }

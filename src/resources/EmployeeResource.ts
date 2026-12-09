@@ -27,12 +27,7 @@ export default class EmployeeResource extends BaseResource<ExtendedEmployee> {
             slug: employee.userRole.slug,
           }
         : null,
-      // Include API tokens
-      apiTokens: employee.apiTokens?.map((token) => ({
-        id: token.id,
-        apiToken: token.api_token,
-        deviceType: token.device_type,
-      })) ?? [],
+      // apiTokens intentionally omitted — never expose session tokens in list/show APIs
       employeeservices: employee.employeeservices?.map((service) => ({
         id: service.id,
         slug: service.slug,

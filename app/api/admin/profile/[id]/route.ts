@@ -1,8 +1,7 @@
 export const runtime = "nodejs";
 import AdminController, { ExtendedUser } from "@/controllers/AdminController";
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
+import { saveSafeUploadedImage } from "@/lib/security/safeUpload";
 
 // ------------------- GET (show) -------------------
 export async function GET(
@@ -16,7 +15,7 @@ export async function GET(
     return await controller.show(id);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -42,13 +41,14 @@ export async function PATCH(
         if (typeof value === "string") {
           (data as Record<string, any>)[key] = value;
         } else if (value instanceof Blob && key === "image") {
-          const buffer = Buffer.from(await value.arrayBuffer());
-          const uploadDir = path.join(process.cwd(), "public", "uploads");
-          await fs.mkdir(uploadDir, { recursive: true });
-          const fileName = `${Date.now()}-${value.name}`;
-          const filePath = path.join(uploadDir, fileName);
-          await fs.writeFile(filePath, buffer);
-          (data as Record<string, any>).imageUrl = `/uploads/${fileName}`;
+          const saved = await saveSafeUploadedImage(value as File, "", (value as File).name);
+          if (!saved.ok) {
+            return NextResponse.json(
+              { code: saved.status, message: saved.message },
+              { status: saved.status }
+            );
+          }
+          (data as Record<string, any>).imageUrl = saved.relativeUrl;
         }
       }
     } else if (contentType.includes("application/json")) {
@@ -63,7 +63,7 @@ export async function PATCH(
     return await controller.update(id, data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -80,7 +80,7 @@ export async function DELETE(
     return await controller.destroy(id);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

@@ -16,8 +16,7 @@ export async function POST(request: Request) {
       {
         code: 401,
         message: "Authorization failed",
-        data: { authorization: "Missing or invalid token" },
-      },
+        data: { authorization: "Missing or invalid token" } },
       { status: 401 }
     );
   }
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
     return await controller.store(data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -71,8 +70,7 @@ export async function GET(req: Request) {
       {
         code: 401,
         message: "Authorization failed",
-        data: { authorization: "Missing or invalid token" },
-      },
+        data: { authorization: "Missing or invalid token" } },
       { status: 401 }
     );
   }

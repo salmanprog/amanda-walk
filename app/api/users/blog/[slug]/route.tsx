@@ -14,7 +14,7 @@ export async function GET(
     return await controller.showSlug(String(slug));
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

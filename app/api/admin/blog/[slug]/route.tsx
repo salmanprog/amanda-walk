@@ -2,8 +2,7 @@ export const runtime = "nodejs";
 import AdminBlogController from "@/controllers/AdminBlogController";
 import type { ExtendedBlog } from "@/resources/AdminBlogResource";
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
+import { saveSafeUploadedImage } from "@/lib/security/safeUpload";
 
 // ------------------- GET (show) -------------------
 export async function GET(
@@ -17,7 +16,7 @@ export async function GET(
     return await controller.showSlug(String(slug));
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -43,19 +42,15 @@ export async function PATCH(
         if (typeof value === "string") {
           (data as Record<string, any>)[key] = value;
         } else if (value instanceof Blob && key === "image" && value.size > 0) {
-          // Only process if image file is provided and has content
           hasImage = true;
-          const buffer = Buffer.from(await value.arrayBuffer());
-
-          // Save in a dedicated 'blog' folder
-          const uploadDir = path.join(process.cwd(), "public", "uploads", "blog");
-          await fs.mkdir(uploadDir, { recursive: true });
-
-          const fileName = `${Date.now()}-${value.name}`;
-          const filePath = path.join(uploadDir, fileName);
-          await fs.writeFile(filePath, buffer);
-
-          (data as Record<string, any>).imageUrl = `/uploads/blog/${fileName}`;
+          const saved = await saveSafeUploadedImage(value as File, "blog", (value as File).name);
+          if (!saved.ok) {
+            return NextResponse.json(
+              { code: saved.status, message: saved.message },
+              { status: saved.status }
+            );
+          }
+          (data as Record<string, any>).imageUrl = saved.relativeUrl;
         }
       }
       // imageUrl is only included in data if a new image was uploaded
@@ -74,7 +69,7 @@ export async function PATCH(
     return controller.updateBySlug(slug, data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -92,7 +87,7 @@ export async function DELETE(
     return await controller.destroyBySlug(slug);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

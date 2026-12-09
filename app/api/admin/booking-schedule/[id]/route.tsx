@@ -61,19 +61,17 @@ export async function PATCH(
       JSON.stringify({
         id: String(user.id),
         userGroupId: user.userGroupId ?? null,
-        userType: user.userType,
-      })
+        userType: user.userType })
     );
     const reqWithUser = new Request(request.url, {
       method: request.method,
-      headers,
-    });
+      headers });
 
     const controller = new AdminBookingScheduleController(reqWithUser, data);
     return await controller.update(scheduleId, data);
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

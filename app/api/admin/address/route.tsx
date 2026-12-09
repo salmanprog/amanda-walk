@@ -1,9 +1,8 @@
 export const runtime = "nodejs";
 import AdminAddressController, { ExtendedUserAddress } from "@/controllers/AdminAddressController";
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import { verifyToken } from "@/utils/jwt";
+import { saveSafeUploadedImage } from "@/lib/security/safeUpload";
 interface DecodedToken {
   id: string;
   [key: string]: unknown;
@@ -20,13 +19,14 @@ export async function POST(request: Request) {
         if (typeof value === "string") {
           (data as Record<string, any>)[key] = value;
         } else if (value instanceof Blob && key === "image") {
-          const buffer = Buffer.from(await value.arrayBuffer());
-          const uploadDir = path.join(process.cwd(), "public", "uploads");
-          await fs.mkdir(uploadDir, { recursive: true });
-          const fileName = `${Date.now()}-${value.name}`;
-          const filePath = path.join(uploadDir, fileName);
-          await fs.writeFile(filePath, buffer);
-          (data as Record<string, any>).imageUrl = `/uploads/${fileName}`;
+          const saved = await saveSafeUploadedImage(value as File, "", (value as File).name);
+          if (!saved.ok) {
+            return NextResponse.json(
+              { code: saved.status, message: saved.message },
+              { status: saved.status }
+            );
+          }
+          (data as Record<string, any>).imageUrl = saved.relativeUrl;
         }
       }
     } else if (contentType.includes("application/json")) {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     return await controller.store(data); // pass data here!
   } catch (error: unknown) {
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

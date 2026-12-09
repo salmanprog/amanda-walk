@@ -1,5 +1,6 @@
 import { NextResponse,NextRequest } from "next/server";
 import * as yup from "yup";
+import { publicErrorMessage } from "@/lib/security/publicError";
 
 /**
  * Type definition for resources used in controllers.
@@ -48,7 +49,7 @@ export default abstract class Controller {
         return { success: false, errors, message: "Validation failed", status: 400 };
       }
       this.__is_error = true;
-      return { success: false, message: (err as Error).message, status: 500 };
+      return { success: false, message: publicErrorMessage(err), status: 500 };
     }
   }
 
@@ -73,7 +74,8 @@ export default abstract class Controller {
 
       return NextResponse.json({ code: status, message, data: results, links }, { status });
     } catch (error) {
-      return this.sendError((error as Error).message, {}, 500);
+      console.error("[Controller]", error);
+      return this.sendError(publicErrorMessage(error), {}, 500);
     }
   }
 

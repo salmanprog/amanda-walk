@@ -1,6 +1,8 @@
 // app/api/users/login/route.ts
 import UsersController from "@/controllers/UsersController";
 import { NextResponse } from "next/server";
+import { checkLoginRateLimit } from "@/lib/security/rateLimit";
+import { publicErrorMessage } from "@/lib/security/publicError";
 
 export const runtime = "nodejs";
 
@@ -18,13 +20,27 @@ export async function POST(req: Request) {
       );
     }
 
+    const limit = checkLoginRateLimit(req, email);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { code: 429, message: "Too many login attempts. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000) || 60),
+          },
+        }
+      );
+    }
+
     const controller = new UsersController();
     const response = await controller.login(email, password);
 
     return response;
   } catch (err) {
+    console.error("[users/login]", err);
     return NextResponse.json(
-      { code: 500, message: (err as Error).message },
+      { code: 500, message: publicErrorMessage(err) },
       { status: 500 }
     );
   }

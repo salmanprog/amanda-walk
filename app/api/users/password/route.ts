@@ -17,8 +17,7 @@ export async function POST(request: Request) {
       data = {
         currentPassword: formData.get("currentPassword") as string,
         newPassword: formData.get("newPassword") as string,
-        confirmPassword: formData.get("confirmPassword") as string,
-      };
+        confirmPassword: formData.get("confirmPassword") as string };
     } else {
       return NextResponse.json(
         { code: 415, message: "Unsupported Media Type. Use JSON or form-data." },
@@ -46,8 +45,7 @@ export async function POST(request: Request) {
           {
             code: 422,
             message: "Validation failed",
-            data: errors,
-          },
+            data: errors },
           { status: 422 }
         );
       }
@@ -56,7 +54,7 @@ export async function POST(request: Request) {
   } catch (error: unknown) {
     console.error("❌ Error in password change:", error);
     return NextResponse.json(
-      { code: 500, message: "Internal Server Error", error: (error as Error).message },
+      { code: 500, message: "Internal Server Error" },
       { status: 500 }
     );
   }

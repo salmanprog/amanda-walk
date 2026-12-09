@@ -7,6 +7,7 @@ import AdminInvoiceResource, {
 } from "@/resources/AdminInvoiceResource";
 import AdminTransactionController from "@/controllers/AdminTransactionController";
 import { updateUserInvoice } from "@/validators/user.validation";
+import { getStripe } from "@/lib/stripe";
 
 export default class UsersInvoiceController extends RestController<
   typeof prisma.invoice,
@@ -57,6 +58,87 @@ export default class UsersInvoiceController extends RestController<
         { invoice: "Payment has already been submitted for this invoice." },
         422
       );
+    }
+
+    const mode = String(
+      (this.data as { modeOfPayment?: string } | null)?.modeOfPayment || ""
+    ).toLowerCase();
+    const transactionId = String(
+      (this.data as { transactionId?: string } | null)?.transactionId || ""
+    ).trim();
+
+    // Stripe card payments: verify PaymentIntent server-side (amount + status).
+    // There is no separate webhook route in this app; client confirms then PATCHes invoice.
+    if (mode === "stripe") {
+      if (!transactionId.startsWith("pi_")) {
+        return this.sendError(
+          "Validation failed",
+          { transactionId: "Invalid Stripe payment reference" },
+          422
+        );
+      }
+
+      try {
+        const stripe = getStripe();
+        const paymentIntent = await stripe.paymentIntents.retrieve(transactionId);
+
+        if (paymentIntent.status !== "succeeded") {
+          return this.sendError(
+            "Validation failed",
+            { transactionId: "Stripe payment has not succeeded" },
+            422
+          );
+        }
+
+        const metaInvoiceId = String(paymentIntent.metadata?.invoiceId || "");
+        const metaUserId = String(paymentIntent.metadata?.userId || "");
+        if (
+          metaInvoiceId !== String(invoice.id) ||
+          metaUserId !== String(user.id)
+        ) {
+          return this.sendError(
+            "Validation failed",
+            { transactionId: "Stripe payment does not match this invoice" },
+            422
+          );
+        }
+
+        const baseAmount = Number(invoice.invoiceAmount);
+        const expectedTotal =
+          Math.round((baseAmount + Math.round(baseAmount * 0.03 * 100) / 100) * 100) /
+          100;
+        const expectedCents = Math.round(expectedTotal * 100);
+        if (paymentIntent.amount !== expectedCents) {
+          return this.sendError(
+            "Validation failed",
+            { transactionId: "Stripe payment amount mismatch" },
+            422
+          );
+        }
+
+        // Idempotency: reject if this PaymentIntent was already applied to another invoice
+        const alreadyUsed = await prisma.invoice.findFirst({
+          where: {
+            transactionId,
+            id: { not: invoice.id },
+            userPaid: 1,
+          },
+          select: { id: true },
+        });
+        if (alreadyUsed) {
+          return this.sendError(
+            "Validation failed",
+            { transactionId: "This Stripe payment was already used" },
+            422
+          );
+        }
+      } catch {
+        return this.sendError(
+          "Validation failed",
+          { transactionId: "Unable to verify Stripe payment" },
+          422
+        );
+      }
     }
 
     if (!this.data) this.data = {};
